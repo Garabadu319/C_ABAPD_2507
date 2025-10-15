@@ -1,0 +1,944 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABAP Certification MCQ Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .question { transition: all 0.3s ease; }
+        .question:hover { transform: translateY(-2px); }
+        .option { transition: background-color 0.2s; }
+        .option:hover { background-color: #e0f2fe; }
+        .correct { color: #16a34a; }
+        .incorrect { color: #dc2626; }
+        .sidebar { position: sticky; top: 1rem; }
+        .timer { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="container mx-auto p-6 flex flex-col md:flex-row gap-6">
+        <!-- Sidebar -->
+        <div class="sidebar md:w-1/4 bg-white p-6 rounded-lg shadow-lg">
+            <h2 class="text-xl font-bold mb-4 text-blue-900">Quiz Navigation</h2>
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold">Sections</h3>
+                <ul id="sectionNav" class="mt-2 space-y-2"></ul>
+            </div>
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold">Progress</h3>
+                <div class="w-full bg-gray-200 rounded-full h-2.5 mt-2">
+                    <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+                <p id="progressText" class="text-sm mt-1">0 / 80 Questions Answered</p>
+            </div>
+            <div>
+                <h3 class="text-lg font-semibold">Timer</h3>
+                <p id="timer" class="text-xl font-bold text-blue-900 timer">00:00</p>
+            </div>
+        </div>
+        <!-- Main Content -->
+        <div class="md:w-3/4 bg-white p-8 rounded-lg shadow-lg">
+            <h1 class="text-3xl font-bold mb-6 text-blue-900">ABAP Certification MCQ Quiz</h1>
+            <p class="mb-4 text-gray-600">Answer all questions. Options shuffle on refresh. Submit to view your results.</p>
+            <form id="quizForm">
+                <div id="questions" class="space-y-6"></div>
+                <button type="button" id="submit" class="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Submit Quiz</button>
+            </form>
+            <div id="results" class="mt-6"></div>
+            <div id="score" class="mt-4 text-xl font-bold text-blue-900"></div>
+        </div>
+    </div>
+
+    <script>
+        const questionsData = [
+            {
+                section: "Core ABAP programming",
+                number: "1",
+                text: "How can you execute test classes?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Interactively by calling function \"Run as a unit test\" from within the tested object.", "B. As a mass test when releasing a transport request with the ABAP Transport Organizer.", "C. Interactively by calling function \"Run as a unit test\" from within the test class.", "D. Interactively during the release of transport request.", "E. As a mass test when executing an ABAP Test Cockpit (ATC) check variant."],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "2",
+                text: "What is a class defined as part of an ABAP program called?",
+                note: "",
+                options: ["A. Local class", "B. Global class", "C. Local variable", "D. Global variable"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "3",
+                text: "Which function call produces the string 'LORE IPSUM FACTUM'?",
+                note: "",
+                options: ["A. to_upper( condense( 'Lore IpsumFactum' ) )", "B. from_mixed( val = 'LoreIpsumFactum' sep=", "C. to mixed(val = 'Lore IpsumFactum' sep=", "D. condense to_upper('LoreIpsumFactum' ) )"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "4",
+                text: "Given this code, DATA(structure_variable) REDUCE structure_type ( INIT h_structure_variable TYPE structure_type FOR row IN source_itab NEXT h_structure_variable-f1 += row-f1 h_structure_variable-f2+= row-f2 which of the following statements are correct?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Components of h_structure_variable will be copied to same-named components of structure_variable.", "B. row is a predefined name and cannot be changed.", "C. The REDUCE expression creates a loop over source_itab.", "D. This REDUCE expression may produce a result of multiple rows."],
+                correct: ["A", "C"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "5",
+                text: "Which statement creates a reference variable for class CL_VEHICLE?",
+                note: "",
+                options: ["A. TYPES lo_vehicle TYPE cl_vehicle.", "B. DATA lo_vehicle TYPE REF TO cl vehicle.", "C. DATA lo_vehicle LIKE REF cl_vehicle.", "D. DATA lo_vehicle TYPE REF OF cl_vehicle."],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "6",
+                text: "Given the following code, DATA gv_text1 TYPE string. \"#EC_NEEDED DATA gv_text2 TYPE string ##NEEDED. What are valid statements?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. #EC_NEEDED is not checked by the syntax checker.", "B. ##NEEDED is checked by the syntax checker.", "C. The pseudo-comment is checked by the syntax checker.", "D. The pragma is not checked by the syntax checker."],
+                correct: ["A", "B"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "7",
+                text: "What are some principles of encapsulation?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Attributes can be changed by the client program directly.", "B. Attributes cannot be changed.", "C. Attributes can be changed through public class methods.", "D. Attributes can only be changed by the class."],
+                correct: ["C", "D"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "8",
+                text: "Which statement can you use to change the contents of a row of data in an internal table?",
+                note: "",
+                options: ["A. INSERT", "B. MODIFY", "C. APPEND", "D. UPDATE"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "9",
+                text: "In a booking record, how can you calculate the difference in days between the order date (type D) and the flight date (type D) of a flight?",
+                note: "",
+                options: ["A. data(gv_diff_days) = conv d( gs_booking-order_dategs_booking-flight_date).", "B. data(gv_diff_days) = gs_booking-flight_dategs_booking-order_date.", "C. data(gv_diff_days) conv d( gs_booking-flight_dategs_booking-order_date).", "D. data(gv_diff_days) = gs_booking-order_date - gs_booking-flight_date."],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "10",
+                text: "While debugging an ABAP program, you want the program to stop whenever the value of a variable change. Which of the following do you use?",
+                note: "",
+                options: ["A. Exception breakpoint", "B. Watchpoint", "C. Conditional breakpoint"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "11",
+                text: "What are some features of the current ABAP programming language?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. A data object's type can change at runtime.", "B. Keywords are case-sensitive.", "C. It has built-in database access.", "D. The code is expression-based."],
+                correct: ["C", "D"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "12",
+                text: "Which of the following pre-defined ABAP data types is a complete data type?",
+                note: "",
+                options: ["A. N", "B. C", "C. P", "D. D"],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "13",
+                text: "Constructors have which of the following properties?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. The constructor is automatically called during instantiation.", "B. The constructor can have importing parameters.", "C. The constructor must be the first method called by the client.", "D. The constructor can have returning parameters."],
+                correct: ["A", "B"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "14",
+                text: "Which function call returns 0?",
+                note: "",
+                options: ["A. find(val'FIND Found found' sub 'F' occ = -2 CASE = abap_true )", "B. find(val 'find FOUND Found' sub 'F' occ = -2 CASE = abap_false )", "C. find(val 'FIND FOUND FOUND' sub = 'F' )", "D. find(val 'find Found FOUND' sub 'F' occ-2 -2)"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "15",
+                text: "Given the following ABAP code [Image not available], which exception will be raised on execution?",
+                note: "",
+                options: ["A. cx_sy_conversion_no_number", "B. cx_sy_zerodivide", "C. cx_sy_itab_line_not_found"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "16",
+                text: "To give authorization to users, in which order are the artifacts being used?",
+                note: "",
+                options: ["A. The IAM app uses the Business Catalog. · The Business Catalog uses the Business Role. · The Business Role uses the Business User. · The Business User uses the Authorization Object.", "B. The IAM app uses the Business Role. · The Business Role uses the Authorization Object. · The Authorization Object uses the Business Catalog. · The Business User uses the Authorization Object.", "C. The IAM app uses the Authorization Object. · The Business Catalog uses the IAM app. · The Business Role uses the Business Catalog. · The Business User uses the Business Role.", "D. The IAM app uses the Business User. · The Business User uses the Business Catalog. · The Business Catalog uses the Business Role. · The Business Role uses the Authorization Object."],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "17",
+                text: "When you work with a test class you can set up some prerequisites before the actual testing. In which sequence will the following fixtures be called by the test environment?",
+                note: "",
+                options: ["A. teardown()", "B. class_setup()", "C. class_teardown()", "D. setup()"],
+                correct: ["B", "D", "A", "C"],
+                multiple: true,
+                type: "sequence"
+            },
+            {
+                section: "Core ABAP programming",
+                number: "18",
+                text: "How can you control data access of a business user?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. To control the general access implicitly via an Access Control object (define role).", "B. To control the \"Read access\" implicitly via an Access Control object (define role).", "C. To control the \"Create, Update, and Delete access\" implicitly via an Access Control object (define role).", "D. To control the \"Create, Update, and Delete access\" via explicit check using AUTHORITY-CHECK.", "E. To control the \"Read access\" via explicit check using AUTHORITY-CHECK."],
+                correct: ["B", "D", "E"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "19",
+                text: "You want to check the behavior of an ordinary class ZCL_ORDINARY with class LTCL_TEST. How do you specify LTCL_TEST as a test class?",
+                note: "",
+                options: ["A. Use the addition \"FOR TESTING\" in the class declaration of LTCL_TEST.", "B. Use the addition \"FOR TESTING: LTCL_TEST\" in the class declaration of ZCL_ORDINARY.", "C. Create a parameter in the SETUP method of LTCL_TEST and set its value to \"Test\".", "D. Create LTCL_TEST in a special package that is reserved for test classes."],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "20",
+                text: "Which of the following results in faster access to internal tables?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. In a sorted internal table, specifying the primary key completely.", "B. In a standard internal table, specifying the primary key partially from the left without gaps.", "C. In a sorted internal table, specifying the primary key partially from the left without gaps.", "D. In a hashed internal table, specifying the primary key partially from the left without gaps.", "E. In a hashed internal table, specifying the primary key completely."],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "21",
+                text: "What can be translated?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Content of a String variable", "B. Text symbol", "C. Text literal", "D. Message class", "E. Data element texts"],
+                correct: ["B", "D", "E"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "22",
+                text: "Given the following data definitions: · DATA: text TYPE string VALUE Date 1972-04-01 is in ISO format`. · DATA: regex TYPE string VALUE [0-9]{4} (- [0-9]{2}}{2} `. In which of the following functions can you use regular expressions?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. matches(val = text pcre = regex)", "B. reverse(val = text pcre = regex)", "C. find(val = text pcre = regex)", "D. condense(val = text pcre = regex)", "E. match(val = text pcre = regex)"],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "Core ABAP programming",
+                number: "23",
+                text: "When defining a METHOD, which parameter type can only have 1 value?",
+                note: "",
+                options: ["A. CHANGING", "B. EXPORTING", "C. IMPORTING", "D. RETURNING"],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "24",
+                text: "What is the syntax to access component carrier_name of structure connection?",
+                note: "",
+                options: ["A. connection/carrier_name", "B. connection=>carrier_name", "C. connection->carrier name", "D. connection-carrier_name"],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "25",
+                text: "Which internal table type allows unique and non-unique keys?",
+                note: "",
+                options: ["A. Standard", "B. Hashed", "C. Sorted"],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "Core ABAP programming",
+                number: "26",
+                text: "What describes multi-column internal tables?",
+                note: "",
+                options: ["A. They use one incomplete data type.", "B. They use one complete data type.", "C. They must contain nested components.", "D. They are based on a structured row type."],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "Object-oriented design",
+                number: "27",
+                text: "What are valid statements? [Image not available]",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Instead of go_cl1 = NEW #(...) you could use go_if1 = NEW cl1(...).", "B. go_if1 may call method m1 with go_if1->m1(...).", "C. go_cl1 may call method m1 with go_cl1->if1~m1(...).", "D. Instead of go_cl1 = NEW #(...) you could use go_if1 = NEW #(...).", "E. go_if1 may call method m2 with go_if->m2(...)."],
+                correct: ["A", "B", "C"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "28",
+                text: "You want to document a global class with ABAP Doc. What do you need to consider?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. The documentation starts with “!", "B. The documentation has to be positioned directly after the declarative statement.", "C. The documentation can contain links to other repository object's documentation.", "D. The documentation can be translated.", "E. The documentation may contain tags like <strong></strong>."],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "29",
+                text: "What are some necessary parts of the singleton pattern?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Constructor visibility is set to private.", "B. Class creation is set to \"create private\".", "C. Class method to create the singleton instance is set to private.", "D. Static attribute to store address of the singleton instance must exist.", "E. Class method to create the singleton instance must exist."],
+                correct: ["B", "D", "E"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "30",
+                text: "In a subclass sub1 you want to redefine a component of a superclass super1. How do you achieve this?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. You add the clause REDEFINITION to the component in sub1.", "B. You implement the redefined component for a second time in super1.", "C. You add the clause REDEFINITION to the component in super1.", "D. You implement the redefined component in sub1."],
+                correct: ["A", "D"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "31",
+                text: "When you create an exception class, what does SAP recommend you do?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Inherit from cx_static_check, if you want a warning at design time that the exception can never be raised.", "B. Define corresponding public attributes, if you want to pass context-specific values to placeholders of a message.", "C. Implement interface if_t100_message, if you want to reuse messages from a message class.", "D. Inherit from cx_no_check, if you want to reuse messages from a system exception class.", "E. Inherit from cx_static_check, if you want a warning at design time that the exception will not be caught."],
+                correct: ["B", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "32",
+                text: "Which statements apply to the TRY-ENDTRY construct?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. CATCH clauses should be organized ascending from most specific to most general.", "B. A CLEANUP clause catches remaining exceptions.", "C. A superclass in a CATCH clause catches exceptions of itself and of its subclasses.", "D. A CATCH clause can be used as a handler for several exception classes.", "E. All matching CATCH clauses are always executed."],
+                correct: ["A", "C", "D"],
+                multiple: true
+            },
+            {
+                section: "Object-oriented design",
+                number: "33",
+                text: "You have a superclass super1 and a subclass sub1 of super1. Each class has an instance constructor and a static constructor. The first statement of your program creates an instance of sub1. In which sequence will the constructors be executed?",
+                note: "",
+                options: ["A. Class constructor of super1.", "B. Instance constructor of sub1.", "C. Instance constructor of super1.", "D. Class constructor of sub1."],
+                correct: ["A", "D", "C", "B"],
+                multiple: true,
+                type: "sequence"
+            },
+            {
+                section: "Object-oriented design",
+                number: "34",
+                text: "How do you make class sub1 a subclass of class super1?",
+                note: "",
+                options: ["A. In sub1 use clause \"INHERITING FROM super1\" in the DEFINITION part.", "B. In super1 use clause \"sub1 REDEFINITION\" in the DEFINITION part.", "C. In sub1 use clause \"INHERITING FROM super1\" in the IMPLEMENTATION part.", "D. In super1 use clause \"sub1 REDEFINITION\" in the IMPLEMENTATION part."],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "35",
+                text: "Given the following ABAP SQL statement excerpt from an ABAP program: 1 SELECT SINGLE 2 FROM spfli 3 WHERE carrid 'LH' AND connid= '0400' 4 INTO @DATA(wa). … You are given the following information: 1. The data source \"spfli\" on line #2 is an SAP HANA database table. 2. \"spfli\" will be a large table with over one million rows. 3. This program is the only one in the system that accesses the table. 4. This program will run rarely. Based on this information, which of the following general settings should you set for the spfli database table?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. \"Load Unit\" to \"Column Loadable\"", "B. \"Storage Type\" to \"Column Store\"", "C. \"Storage Type\" to \"Row Store\"", "D. \"Load Unit\" to \"Page Loadable\""],
+                correct: ["C", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "36",
+                text: "You have two database tables - ZDEPARTMENTS and ZEMPLOYEES. They are linked by a foreign key relationship: ZEMPLOYEES is the foreign key table and ZDEPARTMENTS is the check table. A department may have any number of employees (including none at all). What is the correct cardinality of the foreign key relationship?",
+                note: "",
+                options: ["A. [0..1,1]", "B. [0..*,1]", "C. [1,1]", "D. [1,1]"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "37",
+                text: "Which of the following are features of Core Data Services?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Structured Query Language (SQL)", "B. Inheritance", "C. Associations", "D. Delegation", "E. Annotations"],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "38",
+                text: "Given the following CDS definition: define view entity Z_ENTITY as select from Z_SOURCE1 as _Source1 association to Z_SOURCE2 as _Source2 (The data sources are joined by the field carrier_id. The name of the corresponding field in Z_SOURCE2 is carrier_id.) Which of the following ON conditions must you insert in place of \"???\"?",
+                note: "",
+                options: ["A. ON $projection.Carrier = _Source2.carrier", "B. ON Z_Source1.carrier_id=Z_Source2.carrier_id", "C. ON $projection.Carrier = _Source2.carrier_id", "D. ON $projection.carrier_id = Z_Source2.carrier_id"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "39",
+                text: "Given the following code which defines an SAP HANA database table in SAP S/4HANA Cloud, public edition: [Image not available] You are a consultant and the client wants you to extend this SAP database table with a new field called \"zz_countrycode\" on line. Which of the following is the correct response?",
+                note: "",
+                options: ["A. The database table can be extended whether extensibility enabled or not if it is assigned to a software component of type \"Standard ABAP\".", "B. The database table can be extended once it has been extensibility enabled by the customer.", "C. The database table can be extended whether extensibility enabled or not if it is assigned to a software component of type \"ABAP Cloud\".", "D. The database table cannot be extended since it has not been extensibility enabled by SAP."],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "40",
+                text: "You select a field flight_date with type DATS in the field list of a CDS view. Which of the following expressions returns the 2-digit month from the field?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. left(right( flight_date, 6), 2)", "B. substring( flight_date, 5, 2)", "C. right(left( flight_date, 6), 2)", "D. substring( flight_date, 4, 2)"],
+                correct: ["B", "C"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "41",
+                text: "Which of the following is a technique for defining access controls?",
+                note: "",
+                options: ["A. Casting", "B. Redefiniton", "C. Singleton", "D. Inheritance"],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "42",
+                text: "Given the following code excerpt that defines an SAP HANA database table: [Image not available] Which field is defined incorrectly?",
+                note: "",
+                options: ["A. field2", "B. field4", "C. field3", "D. field1"],
+                correct: ["D"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "43",
+                text: "Given the following Core Data Services View Entity Data Definition, DEFINE VIEW ENTITY demo_cds_view_entity AS SELECT FROM spfli { cityfrom, cityto, carrid, connid } when you attempt to activate the definition, what will be the response?",
+                note: "",
+                options: ["A. Activation error due to missing annotation \"@AbapCatalog.sqlViewName\"", "B. Activation error due to missing annotation \"@AccessControl.authorizationCheck\"", "C. Activation will be successful", "D. Activation error due to no key defined"],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "44",
+                text: "Which of the following actions cause an indirect change to a database table requiring a table conversion?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Changing the field labels of a data element that is used in the table definition.", "B. Shortening the length of a domain used in a data element that is used in the table definition.", "C. Deleting a field from a structure that is included in the table definition.", "D. Renaming a field in a structure that is included in the table definition."],
+                correct: ["C", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "45",
+                text: "In CDS views, what do joins and associations have in common?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. The data sources are linked using an ON clause.", "B. The field list can include fields of the linked table without specifying the name of the corresponding data source.", "C. They can expose an entire data source without listing individual fields.", "D. An alias can be assigned to the data sources and to the fields in the field list."],
+                correct: ["A", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "46",
+                text: "You want to define the following CDS view entity with an input parameter: · define view entity Z_CONVERT · with parameters i_currency : ??? Which of the following can you use to replace \"???\"?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. A built-in ABAP type", "B. A built-in ABAP Dictionary type", "C. A data element", "D. A component of an ABAP Dictionary structure"],
+                correct: ["B", "C"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "47",
+                text: "Which of the following Core Data Services built-in functions returns a result of type INT4?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. dats_days_between", "B. dats_is_valid", "C. dats_add_months", "D. dats_add_days"],
+                correct: ["A", "B"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "48",
+                text: "Which of the following types of Core Data Services Views can be used at the consumption layer?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Table Function", "B. Analytical Query", "C. Transactional Interface", "D. Transactional Query", "E. Hierarchy"],
+                correct: ["B", "C", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "49",
+                text: "In class ZCL_CLASS_A, you use the statement DATA var TYPE *** What may stand in place of ***?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. The name of a domain from the ABAP Dictionary", "B. The name of a type defined privately in class ZCL_CLASS_A", "C. The name of a data element from the ABAP Dictionary", "D. The name of a type defined privately in another class"],
+                correct: ["A", "C"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "50",
+                text: "Given the following Core Data Service View Entity Data Definition [Image not available], when you attempt to activate the definition, what will be the response?",
+                note: "",
+                options: ["A. Activation error because the key fields of the union do not match", "B. Activation error because the field types of the union do not match", "C. Activation successful", "D. Activation error because the field names of the union do not match"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "51",
+                text: "What is the purpose of a foreign key relationship between two tables in the ABAP Dictionary?",
+                note: "",
+                options: ["A. To document the relationship between the two tables", "B. To create a corresponding foreign key relationship in the database", "C. To ensure the integrity of data in the corresponding database tables"],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "52",
+                text: "Given the following Core Data Service view entity data definition: [Image not available] Which of the following ABAP SQL snippets are syntactically correct ways to provide a value for the parameter on line #4?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. ...SELECT * FROM demo_cds_param_view_entity( p_date = '20230101') ...", "B. SELECT FROM demo_cds_param_view_entity( p_date: 20230101') ...", "C. ...SELECT FROM demo_cds_param_view_entity( p_date = @( l_abap_context_info=>get_system_date()) ...", "D. SELECT FROM demo_cds_param_view_entity( p_date: $session.system_date) ..."],
+                correct: ["A", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "53",
+                text: "You have attached a system field to an input parameter of a CDS view entity as follows: · define view entity Z_ENTITY with parameters · @Environment.SystemField: #SYSTEM_LANGUAGE · language :spras... What are the effects of this annotation?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. It is no longer possible to pass your own value to the parameter.", "B. The value of sy-langu will be passed to the CDS view automatically both when you use the CDS view in ABAP and in another CDS view entity (view on view).", "C. The value of sy-langu will be passed to the CDS view automatically when you use the CDS view in ABAP but not when you use it in another view entity.", "D. You can still override the default value with a value of your own."],
+                correct: ["B", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP core data services (CDS) and data modeling",
+                number: "54",
+                text: "Which of the following are reasons that SAP recommends developing Core Data Services view entities as opposed to classic Core Data Services DDIC-based views?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Simpler and stricter syntax", "B. Simplified syntax check", "C. Automated client handling", "D. Elimination of the need for a database view"],
+                correct: ["A", "D"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "55",
+                text: "To which of the following rules must extensions in SAP S/4HANA, public cloud edition adhere?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Use CI/CD pipelines", "B. Use predefined extension points", "C. Use released APIs", "D. Build at the UX layer"],
+                correct: ["B", "C"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "56",
+                text: "Which of the following integration frameworks have been released for ABAP cloud development?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. CDS Views", "B. Business Add-ins (BAdls)", "C. SOAP consumption", "D. Business events", "E. OData services"],
+                correct: ["C", "D", "E"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "57",
+                text: "Which of the following are reasons to use the side-by-side extensibility pattern?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. An extension enhances an existing SAP Fiori UI", "B. An extension is managed independently from SAP S/4HANA", "C. An extension uses its own data model with occasional consumption of data in SAP S/4HANA", "D. An extension implements reactive (event based) process extensions", "E. An extension runs in the same logical unit of work (LUW) as an SAP S/4HANA application"],
+                correct: ["B", "C", "D"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "58",
+                text: "Which of the following are personas under the SAP S/4HANA Cloud Extensibility Framework?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Workflow Administrator", "B. Citizen Developer", "C. Report Writer", "D. Business Expert"],
+                correct: ["B", "D"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "59",
+                text: "Which of the following custom code use cases falls under Tier 1 extensibility guidelines?",
+                note: "",
+                options: ["A. Apply an SAP note with manual corrections, for example a DDIC object from SAP Basis.", "B. Create a wrapper class around SAP objects that have not been released yet.", "C. Create a custom field on a DB table or CDS view via a released extension include.", "D. Implement a user or customer exits, for example SAPMV45A."],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "60",
+                text: "Which of the following are rules that extensions in SAP S/4HANA Cloud, public edition must adhere to?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Use tier 2 wrappers to enable access to non-released SAP APIs.", "B. Use released remote or local SAP APIs.", "C. Use cloud-enabled and released technologies.", "D. Modify SAP objects in exceptional cases only.", "E. Extend SAP objects through predefined extension points."],
+                correct: ["B", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "61",
+                text: "What can you do in SAP S/4HANA Cloud, public edition?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Use Web Dynpros", "B. Use ABAP Development Tools in Eclipse (ADT)", "C. Modify SAP objects", "D. Use SAP-released extension points"],
+                correct: ["B", "D"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "62",
+                text: "Which of the following enforce ABAP Cloud rules?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. ABAP platform reuse services", "B. ABAP compiler", "C. ABAP runtime checks", "D. ABAP release contracts"],
+                correct: ["B", "C"],
+                multiple: true
+            },
+            {
+                section: "SAP clean core extensibility and ABAP cloud",
+                number: "63",
+                text: "Which of the following models must you use to develop artifacts that expose ABAP-based backend services based on semantic data models?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. ABAP Programming Model for SAP Fiori", "B. Cloud Application Programming Model", "C. ABAP RESTful application programming model", "D. ABAP Cloud Development Model"],
+                correct: ["C", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "64",
+                text: "What are some features of ABAP SQL?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. It is integrated in the ABAP programming language.", "B. It is first processed by the Database Interface.", "C. It is only valid on the HANA database.", "D. It is directly executed on the HANA database."],
+                correct: ["A", "B"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "65",
+                text: "Which of the following rules apply for dividing with ABAP SQL?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. Numeric function division( nominator, denominator, decimal places) accepts floating point input. · SELECT FROM TABLE dbtab1 · FIELDS f1, division( f2, f3, 2) ...", "B. The division operator \"/\" accepts decimal input. · SELECT FROM TABLE dbtabi · FIELDS f1, f2 / f3 ...", "C. The division operator \"/\" accepts floating point input. · SELECT FROM TABLE dbtab1 · FIELDS f1, f2f3...", "D. Numeric function div( nominator, denominator) expects only integer input. · SELECT FROM TABLE dbtab1 · FIELDS f1, div( f2, f3 ) ...", "E. Numeric function division( nominator, denominator, decimal places) accepts decimal input. · SELECT FROM TABLE dbtab1 · FIELDS f1, division( f2, f3,2) ..."],
+                correct: ["C", "D", "E"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "66",
+                text: "Which of the following ABAP SQL aggregate functions accept an ABAP SQL expression (e.g. f1 +f2) as input?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. max()", "B. avg()", "C. sum()", "D. count(*)"],
+                correct: ["A", "C"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "67",
+                text: "In a CDS view, where can a value help be defined?",
+                note: "",
+                options: ["A. In the SQL console", "B. In a view definition", "C. In an annotation", "D. In an association"],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "68",
+                text: "You want to extract date information of a flight date (f_info) and format it like yyyy-dd-mm using the following code: [Image not available] For the extract_*functions to work, what can be the data dictionary types of f_info?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. TIMESTAMP", "B. TIMN", "C. UTCLONG", "D. DATS", "E. TIMS"],
+                correct: ["A", "C", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "69",
+                text: "When you join two database tables, which of the following rules applies to the database fields you use in the join?",
+                note: "",
+                options: ["A. They must be compared with an ON condition.", "B. They must have the same name, e.g. col1 = col1.", "C. They must always have an alias name.", "D. They must be the same position in their table, for example left_table-col1 = right_table-col1."],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "70",
+                text: "Which of the following are valid ABAP SQL type conversions?",
+                note: "Note: There are 3 correct answers to this question.",
+                options: ["A. CAST ('field_f1' as CHAR (8)) AS f_chars", "B. CAST (29 as INT8) AS f_int8", "C. CAST (field_f2 as N (8)) AS f_n8", "D. CAST (34 as I) AS f_i34", "E. CAST (field_f5 as DEC (15,2)) AS f_dec_15_2"],
+                correct: ["A", "C", "E"],
+                multiple: true
+            },
+            {
+                section: "ABAP SQL and code pushdown",
+                number: "71",
+                text: "You want to join two database tables, T_CARRIER, and T_CONNECTIONS, to retrieve all carriers, whether they have corresponding connections or not. Which statements would achieve this?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. SELECT FROM carrier LEFT OUTER JOIN t_connections ON...", "B. SELECT FROM carrier INNER JOIN t_connections ON...", "C. SELECT FROM connections RIGHT OUTER JOIN t_carrier ON...", "D. SELECT FROM carrier LEFT INNER JOIN t_connections ON..."],
+                correct: ["A", "C"],
+                multiple: true
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "72",
+                text: "In a RESTful Application Programming object, where is the validation implementation code contained?",
+                note: "",
+                options: ["A. Function", "B. Local class", "C. Subroutine", "D. Global class"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "73",
+                text: "Which language is used to add or change data of a business object in RESTful Application Programming?",
+                note: "",
+                options: ["A. Entity manipulation language", "B. RAP editing language", "C. Data modification language", "D. Data manipulation language"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "74",
+                text: "In what order are objects created to generate a RESTful Application Programming application?",
+                note: "",
+                options: ["A. Service definition", "B. Data model view", "C. Projection view", "D. Database table", "E. Service binding"],
+                correct: ["D", "B", "C", "A", "E"],
+                multiple: true,
+                type: "sequence"
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "75",
+                text: "Which RESTful Application Programming object can be used to organize the display of fields in an app?",
+                note: "",
+                options: ["A. Projection view", "B. Metadata extension", "C. Data model view", "D. Service definition"],
+                correct: ["B"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "76",
+                text: "What RESTful Application Programming feature is used to ensure the uniqueness of a semantic key?",
+                note: "",
+                options: ["A. Action", "B. Determination", "C. Validation"],
+                correct: ["C"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "77",
+                text: "What RESTful Application Programming object contains only the fields required for a particular app?",
+                note: "",
+                options: ["A. Projection view", "B. Database view", "C. Data model view", "D. Metadata extension"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "78",
+                text: "In RESTful Application Programming, a business object contains which parts?",
+                note: "Note: There are 2 correct answers to this question.",
+                options: ["A. Authentication rules", "B. Behaviour definition", "C. Process definition", "D. CDS view"],
+                correct: ["B", "D"],
+                multiple: true
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "79",
+                text: "After you created a database table in the RESTful Application Programming model, what do you create next?",
+                note: "",
+                options: ["A. A data model view", "B. A service definition", "C. A metadata extension", "D. A projection view"],
+                correct: ["A"],
+                multiple: false
+            },
+            {
+                section: "ABAP RESTful Application Programming Model",
+                number: "80",
+                text: "Setting a field to read-only in which object would make the field read-only in all applications of the RESTful Application Programming model?",
+                note: "",
+                options: ["A. Projection view", "B. Behaviour definition", "C. Service definition", "D. Metadata extension"],
+                correct: ["B"],
+                multiple: false
+            }
+        ];
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[i], array[j]];
+            }
+            return array;
+        }
+
+        function displayQuestions() {
+            const questionsDiv = document.getElementById('questions');
+            questionsDiv.innerHTML = '';
+            // Sort questions by number to maintain original order
+            const sortedQuestions = questionsData.sort((a, b) => parseInt(a.number) - parseInt(b.number));
+            sortedQuestions.forEach((q, index) => {
+                const qDiv = document.createElement('div');
+                qDiv.classList.add('question', 'p-4', 'bg-gray-50', 'rounded-lg', 'shadow-sm');
+                qDiv.id = `question-${q.number}`;
+                qDiv.innerHTML = `
+                    <h3 class="text-lg font-semibold text-blue-900">Question ${q.number}: ${q.text}</h3>
+                    ${q.note ? `<p class="text-blue-600 mt-1">${q.note}</p>` : ''}
+                `;
+                const optsDiv = document.createElement('div');
+                optsDiv.classList.add('options', 'mt-2', 'space-y-2');
+
+                // Shuffle options
+                const labels = ['A', 'B', 'C', 'D', 'E'].slice(0, q.options.length);
+                const shuffledOpts = shuffle([...q.options.map((opt, i) => ({label: labels[i], text: opt}))]);
+                const mapping = {};
+                shuffledOpts.forEach((opt, i) => {
+                    const newLabel = labels[i];
+                    mapping[newLabel] = opt.label;
+                    const inputType = q.multiple ? 'checkbox' : 'radio';
+                    const input = `
+                        <div class="option flex items-center">
+                            <input type="${inputType}" name="q${q.number}" value="${newLabel}" id="q${q.number}${newLabel}" class="mr-2 h-4 w-4">
+                            <label for="q${q.number}${newLabel}" class="text-gray-700">${newLabel}. ${opt.text.slice(3)}</label>
+                        </div>
+                    `;
+                    optsDiv.innerHTML += input;
+                });
+                q.mapping = mapping;
+                qDiv.appendChild(optsDiv);
+                questionsDiv.appendChild(qDiv);
+            });
+
+            // Populate section navigation
+            const sections = [...new Set(questionsData.map(q => q.section))];
+            const sectionNav = document.getElementById('sectionNav');
+            sections.forEach(section => {
+                const li = document.createElement('li');
+                li.innerHTML = `<a href="#" class="text-blue-600 hover:underline" onclick="scrollToSection('${section}')">${section}</a>`;
+                sectionNav.appendChild(li);
+            });
+
+            updateProgress();
+        }
+
+        function scrollToSection(section) {
+            const question = questionsData.find(q => q.section === section);
+            if (question) {
+                document.getElementById(`question-${question.number}`).scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function updateProgress() {
+            const totalQuestions = questionsData.length;
+            let answered = 0;
+            questionsData.forEach(q => {
+                const inputs = document.querySelectorAll(`input[name="q${q.number}"]:checked`);
+                if (inputs.length > 0) answered++;
+            });
+            const progress = (answered / totalQuestions) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            document.getElementById('progressText').textContent = `${answered} / ${totalQuestions} Questions Answered`;
+        }
+
+        function startTimer() {
+            let seconds = 0;
+            setInterval(() => {
+                seconds++;
+                const minutes = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                document.getElementById('timer').textContent = `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        function checkAnswers() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+            let score = 0;
+            questionsData.forEach(q => {
+                const selected = [];
+                const inputs = document.querySelectorAll(`input[name="q${q.number}"]:checked`);
+                inputs.forEach(input => selected.push(input.value));
+                const originalSelected = selected.map(label => q.mapping[label]).filter(label => label).sort();
+                const correctSorted = q.correct.sort();
+                const isCorrect = originalSelected.join(',') === correctSorted.join(',');
+                if (isCorrect) score++;
+                const result = document.createElement('div');
+                result.classList.add('p-2', 'border-b');
+                result.innerHTML = `
+                    <p>Question ${q.number}: ${isCorrect ? '<span class="correct font-semibold">Correct</span>' : '<span class="incorrect font-semibold">Incorrect</span>'}
+                    <br>Selected: ${originalSelected.length ? originalSelected.join(', ') : 'None'}
+                    <br>Correct: ${q.correct.join(', ')}</p>
+                `;
+                resultsDiv.appendChild(result);
+            });
+            document.getElementById('score').innerHTML = `Score: ${score} / ${questionsData.length} (${((score / questionsData.length) * 100).toFixed(2)}%)`;
+            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            displayQuestions();
+            startTimer();
+            document.getElementById('quizForm').addEventListener('change', updateProgress);
+            document.getElementById('submit').addEventListener('click', checkAnswers);
+        });
+    </script>
+</body>
+</html>
